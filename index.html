@@ -339,7 +339,139 @@
     <script>
         // GOOGLE APPS SCRIPT WEB APP URL (ใส่ URL ตรงนี้โดยไม่ต้องรอกดเชื่อมต่อ)
         let WEB_APP_URL = localStorage.getItem('ams_script_url') || 'https://script.google.com/macros/s/AKfycbzXgFiJWsDft8DL7MZia3hlM3pBC0_rVYHhKL-dA2-fX1sCpwNki7NoD2lRbnfxUDriSg/exec';
+        
+// ==========================================
+// AMS EXTERNAL BROWSER PROMPT
+// แนะนำให้เปิดผ่าน Chrome / Safari
+// ไม่แก้ไขระบบ Scanner เดิม
+// ==========================================
 
+function checkInAppBrowser() {
+
+    const ua = navigator.userAgent || '';
+
+    // ตรวจสอบว่าเปิดจาก Browser ภายในแอปหรือไม่
+    const isInAppBrowser =
+        /Line\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)/i.test(ua);
+
+    if (!isInAppBrowser) return;
+
+    const isIOS =
+        /iPhone|iPad|iPod/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    const isAndroid = /Android/i.test(ua);
+
+    // ไม่แสดงถ้าไม่ใช่ iOS หรือ Android
+    if (!isIOS && !isAndroid) return;
+
+    const currentUrl = window.location.href;
+
+    Swal.fire({
+        icon: 'info',
+        title: 'แนะนำให้เปิดผ่าน Browser',
+        html: `
+            <div style="font-size:14px; line-height:1.8; color:#555;">
+                เพื่อให้ระบบสามารถใช้งานกล้อง
+                และสแกน QR Code / Barcode ได้อย่างสมบูรณ์
+
+                <div style="
+                    margin-top:18px;
+                    padding:14px;
+                    background:#eff6ff;
+                    border-radius:12px;
+                    color:#1e40af;
+                ">
+                    <b>กรุณาเปิดระบบผ่าน</b>
+                    <div style="font-size:17px; font-weight:600; margin-top:6px;">
+                        ${isAndroid ? 'Google Chrome' : 'Safari'}
+                    </div>
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: isAndroid
+            ? 'เปิดใน Chrome'
+            : 'คัดลอกลิงก์เพื่อเปิด Safari',
+        cancelButtonText: 'ใช้ต่อในหน้านี้',
+        confirmButtonColor: '#2563eb',
+        cancelButtonColor: '#9ca3af',
+        reverseButtons: true,
+        allowOutsideClick: false,
+
+        preConfirm: async () => {
+
+            // Android: เปิด Google Chrome
+            if (isAndroid) {
+
+                const cleanUrl =
+                    currentUrl.replace(/^https?:\/\//, '');
+
+                const intentUrl =
+                    'intent://' + cleanUrl +
+                    '#Intent;scheme=https;' +
+                    'package=com.android.chrome;' +
+                    'S.browser_fallback_url=' +
+                    encodeURIComponent(currentUrl) +
+                    ';end';
+
+                window.location.href = intentUrl;
+
+                return false;
+            }
+
+            // iPhone / iPad: คัดลอก URL
+            try {
+
+                await navigator.clipboard.writeText(currentUrl);
+
+            } catch (error) {
+
+                const tempInput =
+                    document.createElement('textarea');
+
+                tempInput.value = currentUrl;
+                document.body.appendChild(tempInput);
+
+                tempInput.select();
+                document.execCommand('copy');
+
+                tempInput.remove();
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: 'คัดลอกลิงก์แล้ว',
+                html: `
+                    <div style="font-size:14px; line-height:1.8;">
+                        1. เปิดแอป Safari
+
+                        <br>
+                        2. วางลิงก์ที่คัดลอกไว้
+
+                        <br>
+                        3. กดเข้าใช้งานระบบ
+                    </div>
+                `,
+                confirmButtonText: 'ตกลง',
+                confirmButtonColor: '#2563eb'
+            });
+
+            return false;
+        }
+    });
+}
+
+// ตรวจสอบเมื่อเปิดหน้าเว็บ
+document.addEventListener('DOMContentLoaded', function() {
+
+    setTimeout(function() {
+        checkInAppBrowser();
+    }, 500);
+
+});
+
+        
 // ==========================================
 // PART MASTER CACHE
 // ==========================================
