@@ -2546,18 +2546,14 @@ async function getStockBalanceQty(
 
 
     // ==========================================
-    // RC
+    // RC / WO2
     // ==========================================
 
-    if (qrType === 'RC') {
+    if (qrType === 'RC' || qrType === 'WO2') {
 
-        rcUnitDisplay.classList.remove(
-            'hidden'
-        );
+    rcUnitDisplay.classList.remove('hidden');
 
-        unit2Container.classList.remove(
-            'hidden'
-        );
+    unit2Container.classList.remove('hidden');
 
 
         // ==========================================
