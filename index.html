@@ -2763,11 +2763,11 @@ async function getStockBalanceQty(
                         showView('view-scanner');
                         initScanner();
                     });
-                } else {
+               } else {
     Swal.fire({
         icon: 'error',
         title: 'ไม่สามารถบันทึกข้อมูลได้',
-        text: 'เนื่องจาก Serial Number นี้ถูกสแกนไปแล้ว',
+        text: result.message || 'Serial Number นี้ไม่สามารถบันทึกได้',
         confirmButtonText: 'ตกลง',
         confirmButtonColor: '#2563eb'
     });
