@@ -1397,14 +1397,10 @@ checkTorchSupport(
 
 // ==========================================
 // CONTINUOUS AUTO FOCUS
-// ไม่บังคับ focusDistance
-// เพื่อไม่ทำให้ QR ที่อยู่ไกลเบลอ
 // ==========================================
 async function applyAutoFocus(track) {
 
-    if (!track) {
-        return;
-    }
+    if (!track) return;
 
     try {
 
@@ -1413,42 +1409,37 @@ async function applyAutoFocus(track) {
                 ? track.getCapabilities()
                 : {};
 
-        // ==========================================
-        // CONTINUOUS AUTO FOCUS
-        // ==========================================
+        const settings =
+            track.getSettings
+                ? track.getSettings()
+                : {};
+
         if (
             capabilities.focusMode &&
             capabilities.focusMode.includes("continuous")
         ) {
 
             await track.applyConstraints({
-
                 advanced: [
                     {
                         focusMode: "continuous"
                     }
                 ]
-
             });
 
-            console.log(
-                "AUTO FOCUS: CONTINUOUS"
-            );
+            console.log("AUTO FOCUS: CONTINUOUS ENABLED");
 
         } else {
 
             console.log(
-                "AUTO FOCUS: Continuous not supported"
+                "AUTO FOCUS: NOT SUPPORTED",
+                settings.focusMode || "unknown"
             );
-
         }
 
     } catch (error) {
 
-        console.log(
-            "AUTO FOCUS ERROR:",
-            error
-        );
+        console.log("AUTO FOCUS ERROR:", error);
 
     }
 }
