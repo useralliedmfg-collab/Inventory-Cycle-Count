@@ -1015,90 +1015,130 @@ switchButton.classList.remove("hidden");
 // อ่านภาพปกติและภาพเพิ่ม Contrast
 // ==========================================
 
+
 function decodeEnhancedFrame(video) {
 
     if (!video || video.readyState < 2) {
         return null;
     }
 
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+
+    if (!width || !height) {
+        return null;
+    }
+
     const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
     const ctx = canvas.getContext('2d', {
         willReadFrequently: true
     });
 
-    const width = video.videoWidth;
-    const height = video.videoHeight;
-
-    if (!width || !height) return null;
-
-    canvas.width = width;
-    canvas.height = height;
+    if (!ctx) return null;
 
     ctx.drawImage(video, 0, 0, width, height);
 
-    const original = ctx.getImageData(
-        0, 0, width, height
-    );
+    const image = ctx.getImageData(0, 0, width, height);
+    const total = width * height;
 
-    const attempts = [];
+    const gray = new Uint8ClampedArray(total);
+    const histogram = new Array(256).fill(0);
 
-    // ภาพต้นฉบับ
-    attempts.push(original);
+    // แปลงภาพเป็น Grayscale
+    for (let i = 0, p = 0; i < image.data.length; i += 4, p++) {
 
-    // ภาพขาวดำเพิ่ม Contrast
-    const enhanced = ctx.createImageData(width, height);
-
-    const contrast = 1.6;
-
-    for (let i = 0; i < original.data.length; i += 4) {
-
-        const gray =
-            0.299 * original.data[i] +
-            0.587 * original.data[i + 1] +
-            0.114 * original.data[i + 2];
-
-        const value = Math.max(
-            0,
-            Math.min(
-                255,
-                (gray - 128) * contrast + 128
-            )
+        const value = Math.round(
+            0.299 * image.data[i] +
+            0.587 * image.data[i + 1] +
+            0.114 * image.data[i + 2]
         );
 
-        enhanced.data[i] = value;
-        enhanced.data[i + 1] = value;
-        enhanced.data[i + 2] = value;
-        enhanced.data[i + 3] = 255;
+        gray[p] = value;
+        histogram[value]++;
     }
 
-    attempts.push(enhanced);
+    // คำนวณ Otsu Threshold
+    let sum = 0;
 
-    for (const image of attempts) {
+    for (let i = 0; i < 256; i++) {
+        sum += i * histogram[i];
+    }
+
+    let sumBackground = 0;
+    let weightBackground = 0;
+    let maxVariance = 0;
+    let threshold = 128;
+
+    for (let i = 0; i < 256; i++) {
+
+        weightBackground += histogram[i];
+
+        if (weightBackground === 0) continue;
+
+        const weightForeground = total - weightBackground;
+
+        if (weightForeground === 0) break;
+
+        sumBackground += i * histogram[i];
+
+        const meanBackground =
+            sumBackground / weightBackground;
+
+        const meanForeground =
+            (sum - sumBackground) / weightForeground;
+
+        const variance =
+            weightBackground *
+            weightForeground *
+            Math.pow(meanBackground - meanForeground, 2);
+
+        if (variance > maxVariance) {
+            maxVariance = variance;
+            threshold = i;
+        }
+    }
+
+    // สร้างภาพทดลอง 4 รูปแบบ
+    const attempts = [];
+
+    // 1. Grayscale
+    attempts.push(gray);
+
+    // 2-3. เพิ่ม Contrast
+    for (const contrast of [1.6, 2.0]) {
+
+        const adjusted = new Uint8ClampedArray(total);
+
+        for (let i = 0; i < total; i++) {
+
+            adjusted[i] = Math.max(
+                0,
+                Math.min(
+                    255,
+                    (gray[i] - 128) * contrast + 128
+                )
+            );
+        }
+
+        attempts.push(adjusted);
+    }
+
+    // 4. Binary Threshold
+    const binary = new Uint8ClampedArray(total);
+
+    for (let i = 0; i < total; i++) {
+        binary[i] = gray[i] < threshold ? 0 : 255;
+    }
+
+    attempts.push(binary);
+
+    // ทดลองอ่านแต่ละรูปแบบ
+    for (const luminances of attempts) {
 
         try {
-
-            // แปลงภาพ RGB เป็น Grayscale
-            const luminances = new Uint8ClampedArray(
-                width * height
-            );
-
-            for (let y = 0; y < height; y++) {
-                for (let x = 0; x < width; x++) {
-
-                    const pixel = (y * width + x) * 4;
-                    const index = y * width + x;
-
-                    const r = image.data[pixel];
-                    const g = image.data[pixel + 1];
-                    const b = image.data[pixel + 2];
-
-                    luminances[index] = Math.round(
-                        0.299 * r +
-                        0.587 * g +
-                        0.114 * b
-                    );
-                }
-            }
 
             const source = new ZXing.RGBLuminanceSource(
                 luminances,
@@ -1128,10 +1168,12 @@ function decodeEnhancedFrame(video) {
 
             const result = reader.decode(bitmap);
 
-            if (result) return result;
+            if (result) {
+                return result;
+            }
 
         } catch (error) {
-            // ถอดรหัสไม่สำเร็จ ให้ลองภาพรูปแบบถัดไป
+            // รูปแบบนี้อ่านไม่ได้ ให้ทดลองรูปแบบถัดไป
         }
     }
 
