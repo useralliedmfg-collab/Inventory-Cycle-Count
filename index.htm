@@ -1015,6 +1015,7 @@ switchButton.classList.remove("hidden");
 // ENHANCED QR SCAN
 // อ่านภาพสำรองเมื่อ ZXing อ่านไม่สำเร็จ
 // ==========================================
+
 function decodeEnhancedFrame(video) {
 
     if (!video || !video.videoWidth || !video.videoHeight) {
@@ -1043,6 +1044,10 @@ function decodeEnhancedFrame(video) {
             canvas.width, canvas.height
         );
 
+        const binary = ctx.createImageData(
+            canvas.width, canvas.height
+        );
+
         const contrast = 1.5;
         const factor =
             (259 * (contrast * 255 + 255)) /
@@ -1060,13 +1065,24 @@ function decodeEnhancedFrame(video) {
                 Math.min(255, factor * (gray - 128) + 128)
             );
 
+            const bw = value < 128 ? 0 : 255;
+
             enhanced.data[i] = value;
             enhanced.data[i + 1] = value;
             enhanced.data[i + 2] = value;
             enhanced.data[i + 3] = 255;
+
+            binary.data[i] = bw;
+            binary.data[i + 1] = bw;
+            binary.data[i + 2] = bw;
+            binary.data[i + 3] = 255;
         }
 
-        const attempts = [original.data, enhanced.data];
+        const attempts = [
+            original.data,
+            enhanced.data,
+            binary.data
+        ];
 
         for (const pixels of attempts) {
 
@@ -1102,7 +1118,7 @@ function decodeEnhancedFrame(video) {
                 if (result) return result;
 
             } catch (error) {
-                // ลองภาพแบบถัดไป
+                // ทดลองภาพรูปแบบถัดไป
             }
         }
 
@@ -1112,8 +1128,6 @@ function decodeEnhancedFrame(video) {
 
     return null;
 }
-
-
 
 // ==========================================
 // START ZXING CAMERA
