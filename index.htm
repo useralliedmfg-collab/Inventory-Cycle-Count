@@ -1015,6 +1015,7 @@ switchButton.classList.remove("hidden");
 // อ่านภาพปกติและภาพเพิ่ม Contrast
 // ==========================================
 
+
 function decodeEnhancedFrame(video) {
 
     if (!video || video.readyState < 2) {
@@ -1044,9 +1045,10 @@ function decodeEnhancedFrame(video) {
         0, 0, width, height
     );
 
-    const attempts = [original];
+    const enhanced = ctx.createImageData(
+        width, height
+    );
 
-    const enhanced = ctx.createImageData(width, height);
     const contrast = 1.6;
 
     for (let i = 0; i < original.data.length; i += 4) {
@@ -1070,25 +1072,21 @@ function decodeEnhancedFrame(video) {
         enhanced.data[i + 3] = 255;
     }
 
-    attempts.push(enhanced);
+    // ทดลองภาพต้นฉบับและภาพเพิ่ม Contrast
+    const attempts = [
+        original,
+        enhanced
+    ];
 
     for (const image of attempts) {
 
         try {
 
-            const luminances = new Uint8ClampedArray(
-                width * height
-            );
-
-            for (let pixel = 0, index = 0;
-                 pixel < image.data.length;
-                 pixel += 4, index++) {
-
-                luminances[index] = image.data[pixel];
-            }
-
+            // ส่ง RGBA 4 ช่องสีให้ RGBLuminanceSource
             const source = new ZXing.RGBLuminanceSource(
-                luminances, width, height
+                image.data,
+                width,
+                height
             );
 
             const bitmap = new ZXing.BinaryBitmap(
@@ -1096,6 +1094,7 @@ function decodeEnhancedFrame(video) {
             );
 
             const reader = new ZXing.MultiFormatReader();
+
             const hints = new Map();
 
             hints.set(
@@ -1112,7 +1111,9 @@ function decodeEnhancedFrame(video) {
 
             const result = reader.decode(bitmap);
 
-            if (result) return result;
+            if (result) {
+                return result;
+            }
 
         } catch (error) {
             // ทดลองภาพถัดไป
@@ -1121,7 +1122,6 @@ function decodeEnhancedFrame(video) {
 
     return null;
 }
-
 
 // ==========================================
 // START ZXING CAMERA
@@ -1762,9 +1762,16 @@ function hideQRTrackingBox() {
     );
 }
 
+
 // ==========================================
 // DETECT QR POSITION
+// OPTIMIZED - ลดภาระ CPU
+// ตรวจจับตำแหน่งประมาณ 5 ครั้ง/วินาที
+// ไม่ลดความถี่การสแกนของ ZXing
 // ==========================================
+
+let lastQRDetectionTime = 0;
+
 async function detectQRPosition() {
 
     if (!autoZoomRunning) {
@@ -1772,9 +1779,7 @@ async function detectQRPosition() {
     }
 
     const video =
-        document.getElementById(
-            "zxing-video"
-        );
+        document.getElementById("zxing-video");
 
     if (
         !video ||
@@ -1790,55 +1795,55 @@ async function detectQRPosition() {
         return;
     }
 
+    const now = performance.now();
+
+    // ตรวจจับตำแหน่ง QR ทุก 200 ms
+    if (now - lastQRDetectionTime < 200) {
+
+        autoZoomAnimation =
+            requestAnimationFrame(
+                detectQRPosition
+            );
+
+        return;
+    }
+
+    lastQRDetectionTime = now;
+
     try {
 
         const detected =
-            await barcodeDetector.detect(
-                video
-            );
+            await barcodeDetector.detect(video);
 
         if (
-    detected &&
-    detected.length > 0
-) {
+            detected &&
+            detected.length > 0
+        ) {
 
-    const barcode =
-        detected[0];
+            const barcode = detected[0];
 
-    if (
-        barcode.boundingBox
-    ) {
+            if (barcode.boundingBox) {
 
-        // ==========================================
-        // แสดงกรอบรอบ QR จริง
-        // ==========================================
-        updateQRTrackingBox(
-            barcode.boundingBox,
-            video
-        );
+                updateQRTrackingBox(
+                    barcode.boundingBox,
+                    video
+                );
 
-        // ==========================================
-        // AUTO ZOOM
-        // ==========================================
-        await adjustZoomToBarcode(
-            barcode.boundingBox,
-            video
-        );
-    }
+                await adjustZoomToBarcode(
+                    barcode.boundingBox,
+                    video
+                );
+            }
 
-} else {
+        } else {
 
-    // ไม่เจอ QR → ซ่อนกรอบ
-    hideQRTrackingBox();
-}
+            hideQRTrackingBox();
+        }
 
     } catch (error) {
-
-        // ไม่ต้องแสดง error ทุก frame
-        // เพราะบาง browser detect frame ไม่ทัน
+        // ไม่แสดง error ทุกครั้งที่ตรวจจับไม่ได้
     }
 
-    // ตรวจซ้ำประมาณทุก frame
     autoZoomAnimation =
         requestAnimationFrame(
             detectQRPosition
