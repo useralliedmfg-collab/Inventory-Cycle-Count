@@ -1273,48 +1273,51 @@ checkTorchSupport(
 // ไม่บังคับ focusDistance
 // เพื่อไม่ทำให้ QR ที่อยู่ไกลเบลอ
 // ==========================================
+// ==========================================
+// AUTO FOCUS - CAMERA DIAGNOSTIC
+// ==========================================
 async function applyAutoFocus(track) {
 
-    if (!track) {
-        return;
-    }
+    if (!track) return;
 
     try {
 
         const capabilities =
-            track.getCapabilities
-                ? track.getCapabilities()
-                : {};
+            track.getCapabilities();
 
-        // ==========================================
-        // CONTINUOUS AUTO FOCUS
-        // ==========================================
+        console.log(
+            "CAMERA FOCUS CAPABILITIES:",
+            capabilities.focusMode
+        );
+
         if (
             capabilities.focusMode &&
             capabilities.focusMode.includes("continuous")
         ) {
 
             await track.applyConstraints({
-
                 advanced: [
                     {
                         focusMode: "continuous"
                     }
                 ]
-
             });
 
             console.log(
-                "AUTO FOCUS: CONTINUOUS"
+                "CONTINUOUS AUTO FOCUS: ENABLED"
             );
 
         } else {
 
             console.log(
-                "AUTO FOCUS: Continuous not supported"
+                "CONTINUOUS AUTO FOCUS: NOT EXPOSED BY BROWSER"
             );
-
         }
+
+        console.log(
+            "CAMERA CURRENT SETTINGS:",
+            track.getSettings()
+        );
 
     } catch (error) {
 
@@ -1322,7 +1325,6 @@ async function applyAutoFocus(track) {
             "AUTO FOCUS ERROR:",
             error
         );
-
     }
 }
         
@@ -1691,12 +1693,10 @@ async function detectQRPosition() {
         );
 
         // ==========================================
-        // AUTO ZOOM
-        // ==========================================
-        await adjustZoomToBarcode(
-            barcode.boundingBox,
-            video
-        );
+// AUTO ZOOM
+// ปิดชั่วคราวเพื่อทดสอบความนิ่งของภาพ
+// ==========================================
+// ไม่เรียก adjustZoomToBarcode()
     }
 
 } else {
