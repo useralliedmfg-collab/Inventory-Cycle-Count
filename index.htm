@@ -241,6 +241,25 @@
                     🔄 <span>สลับ</span>
                 </button>
             </div>
+
+            
+<!-- ปุ่มถ่ายรูป QR -->
+<input
+    type="file"
+    id="qr-photo-input"
+    accept="image/*"
+    capture="environment"
+    class="hidden"
+>
+
+<button
+    type="button"
+    onclick="openQRPhotoCamera()"
+    class="w-full mt-2 mb-4 bg-blue-600 text-white font-semibold rounded-xl p-4 text-lg shadow-lg active:bg-blue-700"
+>
+    📷 ถ่ายรูป QR เพื่ออ่าน Serial
+</button>
+
         </div>
 
         <!-- VIEW 3: INPUT COUNT -->
@@ -1111,6 +1130,72 @@ function decodeEnhancedFrame(video) {
 
     return null;
 }
+
+        // ==========================================
+// OPEN CAMERA TO TAKE QR PHOTO
+// ==========================================
+function openQRPhotoCamera() {
+    const input = document.getElementById('qr-photo-input');
+
+    if (!input) {
+        Swal.fire('แจ้งเตือน', 'ไม่พบช่องรับรูป QR', 'warning');
+        return;
+    }
+
+    input.value = '';
+    input.click();
+}
+
+        // ==========================================
+// READ QR FROM PHOTO
+// ==========================================
+document.getElementById('qr-photo-input')
+    .addEventListener('change', async function(event) {
+
+        const file = event.target.files[0];
+        if (!file) return;
+
+        let imageURL = URL.createObjectURL(file);
+        const image = new Image();
+
+        try {
+            await new Promise((resolve, reject) => {
+                image.onload = resolve;
+                image.onerror = reject;
+                image.src = imageURL;
+            });
+
+            const photoReader =
+                new ZXing.BrowserMultiFormatReader();
+
+            const result =
+                await photoReader.decodeFromImageElement(image);
+
+            const qrText = result.getText();
+
+            if (!qrText) {
+                throw new Error('ไม่พบข้อมูล QR');
+            }
+
+            // หยุดกล้องสแกนสด
+            stopZXingScanner();
+
+            // ส่งข้อมูล QR เข้าระบบเดิม
+            processScannedData(qrText);
+
+        } catch (error) {
+
+            Swal.fire({
+                icon: 'error',
+                title: 'อ่าน QR ไม่สำเร็จ',
+                text: 'กรุณาถ่ายรูป QR ใหม่ ให้เห็นรหัสชัดเจน'
+            });
+
+        } finally {
+            URL.revokeObjectURL(imageURL);
+            event.target.value = '';
+        }
+    });
 
 // ==========================================
 // START ZXING CAMERA
