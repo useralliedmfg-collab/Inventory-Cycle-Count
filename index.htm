@@ -1010,118 +1010,6 @@ switchButton.classList.remove("hidden");
     }
 }
 
-        // ==========================================
-// ENHANCED QR IMAGE DECODER
-// อ่านภาพปกติและภาพเพิ่ม Contrast
-// ==========================================
-
-
-function decodeEnhancedFrame(video) {
-
-    if (!video || video.readyState < 2) {
-        return null;
-    }
-
-    const width = video.videoWidth;
-    const height = video.videoHeight;
-
-    if (!width || !height) {
-        return null;
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext('2d', {
-        willReadFrequently: true
-    });
-
-    if (!ctx) return null;
-
-    ctx.drawImage(video, 0, 0, width, height);
-
-    const original = ctx.getImageData(
-        0, 0, width, height
-    );
-
-    const enhanced = ctx.createImageData(
-        width, height
-    );
-
-    const contrast = 1.6;
-
-    for (let i = 0; i < original.data.length; i += 4) {
-
-        const gray =
-            0.299 * original.data[i] +
-            0.587 * original.data[i + 1] +
-            0.114 * original.data[i + 2];
-
-        const value = Math.max(
-            0,
-            Math.min(
-                255,
-                (gray - 128) * contrast + 128
-            )
-        );
-
-        enhanced.data[i] = value;
-        enhanced.data[i + 1] = value;
-        enhanced.data[i + 2] = value;
-        enhanced.data[i + 3] = 255;
-    }
-
-    // ทดลองภาพต้นฉบับและภาพเพิ่ม Contrast
-    const attempts = [
-        original,
-        enhanced
-    ];
-
-    for (const image of attempts) {
-
-        try {
-
-            // ส่ง RGBA 4 ช่องสีให้ RGBLuminanceSource
-            const source = new ZXing.RGBLuminanceSource(
-                image.data,
-                width,
-                height
-            );
-
-            const bitmap = new ZXing.BinaryBitmap(
-                new ZXing.HybridBinarizer(source)
-            );
-
-            const reader = new ZXing.MultiFormatReader();
-
-            const hints = new Map();
-
-            hints.set(
-                ZXing.DecodeHintType.TRY_HARDER,
-                true
-            );
-
-            hints.set(
-                ZXing.DecodeHintType.POSSIBLE_FORMATS,
-                [ZXing.BarcodeFormat.QR_CODE]
-            );
-
-            reader.setHints(hints);
-
-            const result = reader.decode(bitmap);
-
-            if (result) {
-                return result;
-            }
-
-        } catch (error) {
-            // ทดลองภาพถัดไป
-        }
-    }
-
-    return null;
-}
 
 // ==========================================
 // START ZXING CAMERA
@@ -1171,39 +1059,29 @@ async function startZXingCamera() {
             .decodeFromConstraints(
                 constraints,
                 video,
-                async (result, error) => {
+                async (
+                    result,
+                    error
+                ) => {
 
-    if (scanLocked) {
-        return;
-    }
+                    // ยังอ่านไม่ได้
+                    if (
+                        !result ||
+                        scanLocked
+                    ) {
+                        return;
+                    }
 
-    let finalResult = result;
+scanLocked = true;
 
-    if (!finalResult) {
+const text = result.text;
 
-        if (
-            !window._enhancedScanTime ||
-            performance.now() - window._enhancedScanTime > 500
-        ) {
+// หยุดกล้องทันที
+await stopZXingScanner();
 
-            window._enhancedScanTime = performance.now();
-
-            finalResult = decodeEnhancedFrame(video);
-        }
-    }
-
-    if (!finalResult) {
-        return;
-    }
-
-    scanLocked = true;
-
-    const text = finalResult.text;
-
-    await stopZXingScanner();
-
-    processScannedData(text);
-}
+// แล้วค่อยประมวลผลข้อมูล
+processScannedData(text);
+                }
             );
 
     } catch (err) {
@@ -1223,44 +1101,39 @@ async function startZXingCamera() {
                 .decodeFromVideoDevice(
                     selectedDeviceId,
                     video,
-                    async (result, error) => {
+                    async (
+                        result,
+                        error
+                    ) => {
 
-    if (scanLocked) {
-        return;
-    }
+                        if (
+                            !result ||
+                            scanLocked
+                        ) {
+                            return;
+                        }
 
-    let finalResult = result;
 
-    if (!finalResult) {
+                        scanLocked = true;
 
-        if (
-            !window._enhancedScanTime ||
-            performance.now() - window._enhancedScanTime > 500
-        ) {
 
-            window._enhancedScanTime = performance.now();
+                        const text =
+                            result.text;
 
-            finalResult = decodeEnhancedFrame(video);
-        }
-    }
 
-    if (!finalResult) {
-        return;
-    }
+                        console.log(
+                            "ZXING FALLBACK SUCCESS:",
+                            text
+                        );
 
-    scanLocked = true;
 
-    const text = finalResult.text;
+                        await stopZXingScanner();
 
-    console.log(
-        "ZXING FALLBACK SUCCESS:",
-        text
-    );
 
-    await stopZXingScanner();
-
-    processScannedData(text);
-}
+                        processScannedData(
+                            text
+                        );
+                    }
                 );
 
         } catch (fallbackError) {
@@ -1397,10 +1270,14 @@ checkTorchSupport(
 
 // ==========================================
 // CONTINUOUS AUTO FOCUS
+// ไม่บังคับ focusDistance
+// เพื่อไม่ทำให้ QR ที่อยู่ไกลเบลอ
 // ==========================================
 async function applyAutoFocus(track) {
 
-    if (!track) return;
+    if (!track) {
+        return;
+    }
 
     try {
 
@@ -1409,37 +1286,42 @@ async function applyAutoFocus(track) {
                 ? track.getCapabilities()
                 : {};
 
-        const settings =
-            track.getSettings
-                ? track.getSettings()
-                : {};
-
+        // ==========================================
+        // CONTINUOUS AUTO FOCUS
+        // ==========================================
         if (
             capabilities.focusMode &&
             capabilities.focusMode.includes("continuous")
         ) {
 
             await track.applyConstraints({
+
                 advanced: [
                     {
                         focusMode: "continuous"
                     }
                 ]
+
             });
 
-            console.log("AUTO FOCUS: CONTINUOUS ENABLED");
+            console.log(
+                "AUTO FOCUS: CONTINUOUS"
+            );
 
         } else {
 
             console.log(
-                "AUTO FOCUS: NOT SUPPORTED",
-                settings.focusMode || "unknown"
+                "AUTO FOCUS: Continuous not supported"
             );
+
         }
 
     } catch (error) {
 
-        console.log("AUTO FOCUS ERROR:", error);
+        console.log(
+            "AUTO FOCUS ERROR:",
+            error
+        );
 
     }
 }
@@ -1753,16 +1635,9 @@ function hideQRTrackingBox() {
     );
 }
 
-
 // ==========================================
 // DETECT QR POSITION
-// OPTIMIZED - ลดภาระ CPU
-// ตรวจจับตำแหน่งประมาณ 5 ครั้ง/วินาที
-// ไม่ลดความถี่การสแกนของ ZXing
 // ==========================================
-
-let lastQRDetectionTime = 0;
-
 async function detectQRPosition() {
 
     if (!autoZoomRunning) {
@@ -1770,7 +1645,9 @@ async function detectQRPosition() {
     }
 
     const video =
-        document.getElementById("zxing-video");
+        document.getElementById(
+            "zxing-video"
+        );
 
     if (
         !video ||
@@ -1786,55 +1663,55 @@ async function detectQRPosition() {
         return;
     }
 
-    const now = performance.now();
-
-    // ตรวจจับตำแหน่ง QR ทุก 200 ms
-    if (now - lastQRDetectionTime < 200) {
-
-        autoZoomAnimation =
-            requestAnimationFrame(
-                detectQRPosition
-            );
-
-        return;
-    }
-
-    lastQRDetectionTime = now;
-
     try {
 
         const detected =
-            await barcodeDetector.detect(video);
+            await barcodeDetector.detect(
+                video
+            );
 
         if (
-            detected &&
-            detected.length > 0
-        ) {
+    detected &&
+    detected.length > 0
+) {
 
-            const barcode = detected[0];
+    const barcode =
+        detected[0];
 
-            if (barcode.boundingBox) {
+    if (
+        barcode.boundingBox
+    ) {
 
-                updateQRTrackingBox(
-                    barcode.boundingBox,
-                    video
-                );
+        // ==========================================
+        // แสดงกรอบรอบ QR จริง
+        // ==========================================
+        updateQRTrackingBox(
+            barcode.boundingBox,
+            video
+        );
 
-                await adjustZoomToBarcode(
-                    barcode.boundingBox,
-                    video
-                );
-            }
-
-        } else {
-
-            hideQRTrackingBox();
-        }
-
-    } catch (error) {
-        // ไม่แสดง error ทุกครั้งที่ตรวจจับไม่ได้
+        // ==========================================
+        // AUTO ZOOM
+        // ==========================================
+        await adjustZoomToBarcode(
+            barcode.boundingBox,
+            video
+        );
     }
 
+} else {
+
+    // ไม่เจอ QR → ซ่อนกรอบ
+    hideQRTrackingBox();
+}
+
+    } catch (error) {
+
+        // ไม่ต้องแสดง error ทุก frame
+        // เพราะบาง browser detect frame ไม่ทัน
+    }
+
+    // ตรวจซ้ำประมาณทุก frame
     autoZoomAnimation =
         requestAnimationFrame(
             detectQRPosition
