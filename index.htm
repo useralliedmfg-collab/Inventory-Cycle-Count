@@ -261,23 +261,6 @@
     </p>
 
     <!-- ==========================================
-         BALANCE QTY
-         แสดงทุกประเภท WO / CCO / WO2 / RC
-         ========================================== -->
-    <div class="mt-4 pt-4 border-t border-blue-100">
-
-        <p class="text-sm text-blue-600 font-medium">
-            BALANCE QTY
-        </p>
-
-        <p id="display-balance-qty"
-           class="text-4xl font-bold text-blue-900 mt-1">
-            -
-        </p>
-
-    </div>
-
-    <!-- ==========================================
          RC UNIT
          ========================================== -->
     <div id="rc-unit-display" class="hidden mt-3">
@@ -666,8 +649,7 @@ localStorage.setItem(
     unit: "", 
     lotNumber: "", 
     serialNumber: "", 
-    unit2: "",
-    balanceQty: ""
+    unit2: ""
 };
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -2298,76 +2280,6 @@ async function stopScannerAndGoBack() {
     );
 }
 
-    // ==========================================
-// GET BALANCE QTY FROM BALANCE_MASTER
-// Match:
-// Part Number + Lot Number + Serial Number
-// ==========================================
-async function getStockBalanceQty(
-    partNumber,
-    lotNumber,
-    serialNumber
-) {
-
-    try {
-
-        console.log("========== BALANCE LOOKUP ==========");
-        console.log("Part Number:", partNumber);
-        console.log("Lot Number:", lotNumber);
-        console.log("Serial Number:", serialNumber);
-
-        const response = await fetch(WEB_APP_URL, {
-            method: 'POST',
-
-            body: new URLSearchParams({
-                data: JSON.stringify({
-                    action: 'getStockBalance',
-
-                    partNumber:
-                        String(partNumber || '').trim(),
-
-                    lotNumber:
-                        String(lotNumber || '').trim(),
-
-                    serialNumber:
-                        String(serialNumber || '').trim()
-                })
-            })
-        });
-
-        const result = await response.json();
-
-        console.log(
-            "BALANCE RESULT:",
-            result
-        );
-
-        if (
-            result.status === 'success'
-        ) {
-
-            return result.balanceQty ?? '';
-
-        }
-
-        console.warn(
-            "BALANCE NOT FOUND:",
-            result.message
-        );
-
-        return '';
-
-    } catch (error) {
-
-        console.error(
-            "GET BALANCE ERROR:",
-            error
-        );
-
-        return '';
-    }
-}
-
         async function processScannedData(text) {
 
     const parts = text.split(',').map(x => x.trim());
@@ -2512,24 +2424,6 @@ async function getStockBalanceQty(
     ).textContent =
         currentScanData.partNumber;
 
-
-    // ==========================================
-    // BALANCE DISPLAY
-    // ==========================================
-
-    const balanceDisplay =
-        document.getElementById(
-            'display-balance-qty'
-        );
-
-    if (balanceDisplay) {
-
-        balanceDisplay.textContent =
-            'กำลังค้นหา...';
-
-    }
-
-
     // ==========================================
     // RC / WO UI
     // ==========================================
@@ -2631,65 +2525,8 @@ async function getStockBalanceQty(
         }
 
     }, 100);
-
-
-    // ==========================================
-    // ⭐ BALANCE ทำงานเบื้องหลัง
-    // ไม่ block หน้า INPUT
-    // ==========================================
-
-    getStockBalanceQty(
-        currentScanData.partNumber,
-        currentScanData.lotNumber,
-        currentScanData.serialNumber
-    )
-    .then(balanceQty => {
-
-        currentScanData.balanceQty =
-            balanceQty;
-
-        const el =
-            document.getElementById(
-                'display-balance-qty'
-            );
-
-        if (el) {
-
-            el.textContent =
-                balanceQty !== ''
-                    ? balanceQty
-                    : 'ไม่พบข้อมูล';
-
+        
         }
-
-        console.log(
-            'BALANCE UPDATED:',
-            balanceQty
-        );
-
-    })
-    .catch(error => {
-
-        console.error(
-            'BALANCE BACKGROUND ERROR:',
-            error
-        );
-
-        const el =
-            document.getElementById(
-                'display-balance-qty'
-            );
-
-        if (el) {
-
-            el.textContent =
-                'ไม่พบข้อมูล';
-
-        }
-
-    });
-
-}
         
         async function cancelInput() {
             document.getElementById('actual-qty').value = '';
@@ -2728,10 +2565,6 @@ async function getStockBalanceQty(
                 unit: currentScanData.unit,
                 lotNumber: currentScanData.lotNumber,
                 serialNumber: currentScanData.serialNumber,
-                // ==========================================
-                // BALANCE QTY FROM BALANCE_MASTER
-                // ==========================================
-                balanceQty: currentScanData.balanceQty,
                 actualQty: currentScanData.actualQty,
                 unit2: currentScanData.unit2
             };
