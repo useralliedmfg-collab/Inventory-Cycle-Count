@@ -1015,7 +1015,6 @@ switchButton.classList.remove("hidden");
 // อ่านภาพปกติและภาพเพิ่ม Contrast
 // ==========================================
 
-
 function decodeEnhancedFrame(video) {
 
     if (!video || video.readyState < 2) {
@@ -1041,109 +1040,55 @@ function decodeEnhancedFrame(video) {
 
     ctx.drawImage(video, 0, 0, width, height);
 
-    const image = ctx.getImageData(0, 0, width, height);
-    const total = width * height;
+    const original = ctx.getImageData(
+        0, 0, width, height
+    );
 
-    const gray = new Uint8ClampedArray(total);
-    const histogram = new Array(256).fill(0);
+    const attempts = [original];
 
-    // แปลงภาพเป็น Grayscale
-    for (let i = 0, p = 0; i < image.data.length; i += 4, p++) {
+    const enhanced = ctx.createImageData(width, height);
+    const contrast = 1.6;
 
-        const value = Math.round(
-            0.299 * image.data[i] +
-            0.587 * image.data[i + 1] +
-            0.114 * image.data[i + 2]
+    for (let i = 0; i < original.data.length; i += 4) {
+
+        const gray =
+            0.299 * original.data[i] +
+            0.587 * original.data[i + 1] +
+            0.114 * original.data[i + 2];
+
+        const value = Math.max(
+            0,
+            Math.min(
+                255,
+                (gray - 128) * contrast + 128
+            )
         );
 
-        gray[p] = value;
-        histogram[value]++;
+        enhanced.data[i] = value;
+        enhanced.data[i + 1] = value;
+        enhanced.data[i + 2] = value;
+        enhanced.data[i + 3] = 255;
     }
 
-    // คำนวณ Otsu Threshold
-    let sum = 0;
+    attempts.push(enhanced);
 
-    for (let i = 0; i < 256; i++) {
-        sum += i * histogram[i];
-    }
-
-    let sumBackground = 0;
-    let weightBackground = 0;
-    let maxVariance = 0;
-    let threshold = 128;
-
-    for (let i = 0; i < 256; i++) {
-
-        weightBackground += histogram[i];
-
-        if (weightBackground === 0) continue;
-
-        const weightForeground = total - weightBackground;
-
-        if (weightForeground === 0) break;
-
-        sumBackground += i * histogram[i];
-
-        const meanBackground =
-            sumBackground / weightBackground;
-
-        const meanForeground =
-            (sum - sumBackground) / weightForeground;
-
-        const variance =
-            weightBackground *
-            weightForeground *
-            Math.pow(meanBackground - meanForeground, 2);
-
-        if (variance > maxVariance) {
-            maxVariance = variance;
-            threshold = i;
-        }
-    }
-
-    // สร้างภาพทดลอง 4 รูปแบบ
-    const attempts = [];
-
-    // 1. Grayscale
-    attempts.push(gray);
-
-    // 2-3. เพิ่ม Contrast
-    for (const contrast of [1.6, 2.0]) {
-
-        const adjusted = new Uint8ClampedArray(total);
-
-        for (let i = 0; i < total; i++) {
-
-            adjusted[i] = Math.max(
-                0,
-                Math.min(
-                    255,
-                    (gray[i] - 128) * contrast + 128
-                )
-            );
-        }
-
-        attempts.push(adjusted);
-    }
-
-    // 4. Binary Threshold
-    const binary = new Uint8ClampedArray(total);
-
-    for (let i = 0; i < total; i++) {
-        binary[i] = gray[i] < threshold ? 0 : 255;
-    }
-
-    attempts.push(binary);
-
-    // ทดลองอ่านแต่ละรูปแบบ
-    for (const luminances of attempts) {
+    for (const image of attempts) {
 
         try {
 
+            const luminances = new Uint8ClampedArray(
+                width * height
+            );
+
+            for (let pixel = 0, index = 0;
+                 pixel < image.data.length;
+                 pixel += 4, index++) {
+
+                luminances[index] = image.data[pixel];
+            }
+
             const source = new ZXing.RGBLuminanceSource(
-                luminances,
-                width,
-                height
+                luminances, width, height
             );
 
             const bitmap = new ZXing.BinaryBitmap(
@@ -1151,7 +1096,6 @@ function decodeEnhancedFrame(video) {
             );
 
             const reader = new ZXing.MultiFormatReader();
-
             const hints = new Map();
 
             hints.set(
@@ -1168,17 +1112,16 @@ function decodeEnhancedFrame(video) {
 
             const result = reader.decode(bitmap);
 
-            if (result) {
-                return result;
-            }
+            if (result) return result;
 
         } catch (error) {
-            // รูปแบบนี้อ่านไม่ได้ ให้ทดลองรูปแบบถัดไป
+            // ทดลองภาพถัดไป
         }
     }
 
     return null;
 }
+
 
 // ==========================================
 // START ZXING CAMERA
