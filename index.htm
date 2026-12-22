@@ -855,6 +855,12 @@ let currentVideoTrack = null;
 let torchEnabled = false;
 let scanLocked = false;
 
+        // ป้องกันการอ่าน QR เดิมซ้ำ
+let lastScannedText = '';
+let lastScannedTime = 0;
+
+const DUPLICATE_SCAN_INTERVAL = 3000;
+
 
 // ==========================================
 // INIT SCANNER
@@ -1234,9 +1240,21 @@ if (!finalResult) {
 
 if (!finalResult) return;
 
-scanLocked = true;
+const text = finalResult.text.trim();
+const now = Date.now();
 
-const text = finalResult.text;
+// ป้องกัน QR เดิมซ้ำภายใน 3 วินาที
+if (
+    text === lastScannedText &&
+    now - lastScannedTime < DUPLICATE_SCAN_INTERVAL
+) {
+    return;
+}
+
+lastScannedText = text;
+lastScannedTime = now;
+
+scanLocked = true;
 
 await stopZXingScanner();
 
