@@ -645,46 +645,23 @@ localStorage.setItem(
     }
 }
         
-        const MOCK_ZONES = {
-    "FGA": [
-        "FGA-1",
-        "FGA-2",
-        "FGA-3"
-    ],
-
+       const MOCK_ZONES = {
+    "FGA": ["FGA-1", "FGA-2", "FGA-3"],
     "FGB": [
-        "FGB-1",
-        "FGB-1-2",
-        "FGB-1-3",
-        "FGB-1-4",
-        "FGB-1-5",
-        "FGB-1-6",
-        "FGB-1-7",
-        "FGB-1-8",
-        "FGB-1-9",
-
-        "FGB-2",
-        "FGB-2-2",
-        "FGB-2-3",
-        "FGB-2-4",
-        "FGB-2-5",
-        "FGB-2-6",
-        "FGB-2-7",
-        "FGB-2-8",
-        "FGB-2-9",
-
-        "FGB-3",
-        "FGB-3-2",
-        "FGB-3-3",
-        "FGB-3-4",
-        "FGB-3-5",
-        "FGB-3-6",
-        "FGB-3-7",
-        "FGB-3-8",
-        "FGB-3-9"
+        "FGB-1", "FGB-1-2", "FGB-1-3", "FGB-1-4",
+        "FGB-1-5", "FGB-1-6", "FGB-1-7", "FGB-1-8", "FGB-1-9",
+        "FGB-2", "FGB-2-2", "FGB-2-3", "FGB-2-4",
+        "FGB-2-5", "FGB-2-6", "FGB-2-7", "FGB-2-8", "FGB-2-9",
+        "FGB-3", "FGB-3-2", "FGB-3-3", "FGB-3-4",
+        "FGB-3-5", "FGB-3-6", "FGB-3-7", "FGB-3-8", "FGB-3-9"
     ]
 };
-        let currentSession = { zone: "", location: "", responsiblePerson: "" };
+        
+        let currentSession = {
+    zone: "",
+    location: "",
+    responsiblePerson: ""
+};
         let currentScanData = { 
     partNumber: "", 
     qrQty: "", 
