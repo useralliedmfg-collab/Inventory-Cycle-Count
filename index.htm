@@ -243,16 +243,7 @@
                 <button onclick="switchCamera()" id="btn-switch-cam" class="bg-gray-700 text-white font-medium rounded-lg p-3 active:bg-gray-600 transition-colors flex justify-center items-center gap-1 hidden">
                     🔄 <span>สลับ</span>
                 </button>
-            </div>
-
-            <button
-    type="button"
-    onclick="captureQRFromScanner()"
-    class="w-full mt-2 mb-4 bg-blue-600 text-white font-semibold rounded-xl p-4 text-lg shadow-lg active:bg-blue-700"
->
-    📷 ถ่ายภาพ QR จากกล้องนี้
-</button>
-
+            </div>    
         </div>
 
         <!-- VIEW 3: INPUT COUNT -->
@@ -1821,7 +1812,7 @@ async function detectQRPosition() {
     ) {
 
        autoZoomAnimation =
-    setTimeout(detectQRPosition, 250);
+    setTimeout(detectQRPosition, 500);
 
         return;
     }
@@ -1874,7 +1865,7 @@ async function detectQRPosition() {
 
     // ตรวจซ้ำประมาณทุก frame
    autoZoomAnimation =
-    setTimeout(detectQRPosition, 250);
+    setTimeout(detectQRPosition, 500);
 }
 
 // ==========================================
