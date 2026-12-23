@@ -1146,8 +1146,9 @@ function openQRPhotoCamera() {
     input.click();
 }
 
-        // ==========================================
-// READ QR FROM PHOTO
+    
+// ==========================================
+// READ QR FROM PHOTO - ENHANCED
 // ==========================================
 document.getElementById('qr-photo-input')
     .addEventListener('change', async function(event) {
@@ -1155,32 +1156,134 @@ document.getElementById('qr-photo-input')
         const file = event.target.files[0];
         if (!file) return;
 
-        let imageURL = URL.createObjectURL(file);
+        const imageURL = URL.createObjectURL(file);
         const image = new Image();
+        let photoReader = null;
 
         try {
+
             await new Promise((resolve, reject) => {
                 image.onload = resolve;
                 image.onerror = reject;
                 image.src = imageURL;
             });
 
-            const photoReader =
-                new ZXing.BrowserMultiFormatReader();
+            // ตั้งค่าให้พยายามอ่าน QR มากขึ้น
+            const hints = new Map();
 
-            const result =
-                await photoReader.decodeFromImageElement(image);
+            hints.set(
+                ZXing.DecodeHintType.TRY_HARDER,
+                true
+            );
 
-            const qrText = result.getText();
+            hints.set(
+                ZXing.DecodeHintType.POSSIBLE_FORMATS,
+                [
+                    ZXing.BarcodeFormat.QR_CODE,
+                    ZXing.BarcodeFormat.CODE_128,
+                    ZXing.BarcodeFormat.CODE_39,
+                    ZXing.BarcodeFormat.CODE_93,
+                    ZXing.BarcodeFormat.EAN_13,
+                    ZXing.BarcodeFormat.EAN_8,
+                    ZXing.BarcodeFormat.DATA_MATRIX
+                ]
+            );
 
-            if (!qrText) {
-                throw new Error('ไม่พบข้อมูล QR');
+            photoReader =
+                new ZXing.BrowserMultiFormatReader(hints);
+
+            let qrText = '';
+
+            // วิธีที่ 1: อ่านจากรูปต้นฉบับ
+            try {
+                const result =
+                    await photoReader.decodeFromImageElement(image);
+
+                qrText = result.getText();
+            } catch (e) {
+                console.log('Original image scan failed');
             }
 
-            // หยุดกล้องสแกนสด
-            stopZXingScanner();
+            // วิธีที่ 2: ปรับภาพให้คมชัดและเพิ่ม Contrast
+            if (!qrText) {
 
-            // ส่งข้อมูล QR เข้าระบบเดิม
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+
+                const scale = Math.min(
+                    2,
+                    2500 / Math.max(image.naturalWidth, image.naturalHeight)
+                );
+
+                canvas.width = Math.round(image.naturalWidth * scale);
+                canvas.height = Math.round(image.naturalHeight * scale);
+
+                ctx.drawImage(
+                    image,
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
+                );
+
+                const imageData = ctx.getImageData(
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
+                );
+
+                const pixels = imageData.data;
+
+                // ปรับเป็นภาพขาวดำและเพิ่ม Contrast
+                for (let i = 0; i < pixels.length; i += 4) {
+
+                    const gray =
+                        0.299 * pixels[i] +
+                        0.587 * pixels[i + 1] +
+                        0.114 * pixels[i + 2];
+
+                    const contrast = (gray - 128) * 1.8 + 128;
+                    const value = Math.max(
+                        0,
+                        Math.min(255, contrast)
+                    );
+
+                    pixels[i] = value;
+                    pixels[i + 1] = value;
+                    pixels[i + 2] = value;
+                }
+
+                ctx.putImageData(imageData, 0, 0);
+
+                const enhancedImage = new Image();
+
+                await new Promise((resolve, reject) => {
+                    enhancedImage.onload = resolve;
+                    enhancedImage.onerror = reject;
+                    enhancedImage.src = canvas.toDataURL('image/png');
+                });
+
+                // อ่านภาพที่ปรับปรุงแล้ว
+                try {
+                    const result =
+                        await photoReader.decodeFromImageElement(enhancedImage);
+
+                    qrText = result.getText();
+
+                } catch (e) {
+                    console.log('Enhanced image scan failed');
+                }
+            }
+
+            if (!qrText) {
+                throw new Error('ไม่พบ QR Code ในรูป');
+            }
+
+            // หยุดกล้องสดก่อนส่งข้อมูล
+            await stopZXingScanner();
+
+            // ส่งข้อมูล QR ทั้งชุดเข้าระบบเดิม
             processScannedData(qrText);
 
         } catch (error) {
@@ -1188,10 +1291,15 @@ document.getElementById('qr-photo-input')
             Swal.fire({
                 icon: 'error',
                 title: 'อ่าน QR ไม่สำเร็จ',
-                text: 'กรุณาถ่ายรูป QR ใหม่ ให้เห็นรหัสชัดเจน'
+                text: 'ไม่พบ QR Code ที่อ่านได้ กรุณาถ่ายรูปใหม่ให้เห็น QR ชัดเจน'
             });
 
         } finally {
+
+            if (photoReader) {
+                photoReader.reset();
+            }
+
             URL.revokeObjectURL(imageURL);
             event.target.value = '';
         }
