@@ -132,13 +132,16 @@
             
             <div>
                 <label class="block text-sm font-medium text-gray-600 mb-1">โซนตรวจนับ (Zone)</label>
-                <select id="zone-select" onchange="updateLocations()" class="w-full border border-gray-300 rounded-lg p-3 text-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
-                    <option value="" disabled selected>-- เลือกโซนตรวจนับ --</option>
-                    <option value="ZONE_A">Zone A</option>
-                    <option value="ZONE_B">Zone B</option>
-                    <option value="ZONE_C">Zone C</option>
-                    <option value="ZONE_D">Zone D</option>
-                </select>
+                <select id="zone-select"
+    onchange="updateLocations()"
+    class="w-full border border-gray-300 rounded-lg p-3 text-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+
+    <option value="" disabled selected>-- เลือกโซนตรวจนับ --</option>
+    <option value="FGA">FGA</option>
+    <option value="FGB">FGB</option>
+    <option value="FGC">FGC</option>
+
+</select>
             </div>
 <div>
     <label class="block text-sm font-medium text-gray-600 mb-1">
@@ -646,14 +649,32 @@ localStorage.setItem(
 }
         
        const MOCK_ZONES = {
-    "FGA": ["FGA-1", "FGA-2", "FGA-3"],
+    "FGA": [
+        "FGA-1",
+        "FGA-2",
+        "FGA-3"
+    ],
+
     "FGB": [
         "FGB-1", "FGB-1-2", "FGB-1-3", "FGB-1-4",
         "FGB-1-5", "FGB-1-6", "FGB-1-7", "FGB-1-8", "FGB-1-9",
+
         "FGB-2", "FGB-2-2", "FGB-2-3", "FGB-2-4",
         "FGB-2-5", "FGB-2-6", "FGB-2-7", "FGB-2-8", "FGB-2-9",
+
         "FGB-3", "FGB-3-2", "FGB-3-3", "FGB-3-4",
         "FGB-3-5", "FGB-3-6", "FGB-3-7", "FGB-3-8", "FGB-3-9"
+    ],
+
+    "FGC": [
+        "FGC-1", "FGC-1-2", "FGC-1-3", "FGC-1-4",
+        "FGC-1-5", "FGC-1-6", "FGC-1-7", "FGC-1-8", "FGC-1-9",
+
+        "FGC-2", "FGC-2-2", "FGC-2-3", "FGC-2-4",
+        "FGC-2-5", "FGC-2-6", "FGC-2-7", "FGC-2-8", "FGC-2-9",
+
+        "FGC-3", "FGC-3-2", "FGC-3-4", "FGC-3-5",
+        "FGC-3-6", "FGC-3-7", "FGC-3-8", "FGC-3-9"
     ]
 };
         
