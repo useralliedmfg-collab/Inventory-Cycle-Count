@@ -1124,11 +1124,11 @@ function decodeEnhancedFrame(video) {
        // ==========================================
 // CAPTURE QR FROM EXISTING SCANNER CAMERA
 // ==========================================
+
 async function captureQRFromScanner() {
 
     const video = document.getElementById('zxing-video');
 
-    // ตรวจสอบว่ากล้องพร้อมหรือยัง
     if (
         !video ||
         video.readyState < 2 ||
@@ -1143,95 +1143,166 @@ async function captureQRFromScanner() {
         return;
     }
 
-    let reader = null;
+    const baseCanvas = document.createElement('canvas');
+    baseCanvas.width = video.videoWidth * 2;
+    baseCanvas.height = video.videoHeight * 2;
+
+    const baseCtx = baseCanvas.getContext('2d', {
+        willReadFrequently: true
+    });
+
+    // ขยายภาพ 2 เท่า
+    baseCtx.drawImage(
+        video,
+        0,
+        0,
+        baseCanvas.width,
+        baseCanvas.height
+    );
+
+    const original = baseCtx.getImageData(
+        0,
+        0,
+        baseCanvas.width,
+        baseCanvas.height
+    );
+
+    // สร้างภาพหลายรูปแบบเพื่อทดลองอ่าน
+    const variants = [
+        { name: 'original', mode: 'original' },
+        { name: 'contrast', mode: 'contrast' },
+        { name: 'gray', mode: 'gray' },
+        { name: 'threshold120', mode: 'threshold120' },
+        { name: 'threshold150', mode: 'threshold150' },
+        { name: 'threshold180', mode: 'threshold180' },
+        { name: 'invert', mode: 'invert' }
+    ];
+
+    const hints = new Map();
+
+    hints.set(
+        ZXing.DecodeHintType.TRY_HARDER,
+        true
+    );
+
+    hints.set(
+        ZXing.DecodeHintType.POSSIBLE_FORMATS,
+        [ZXing.BarcodeFormat.QR_CODE]
+    );
 
     try {
 
-        // จับภาพจากกล้องที่กำลังใช้งานอยู่
-        const canvas = document.createElement('canvas');
+        for (const variant of variants) {
 
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+            const imageData = new ImageData(
+                new Uint8ClampedArray(original.data),
+                original.width,
+                original.height
+            );
 
-        const ctx = canvas.getContext('2d', {
-            willReadFrequently: true
-        });
+            const pixels = imageData.data;
 
-        ctx.drawImage(
-            video,
-            0,
-            0,
-            canvas.width,
-            canvas.height
-        );
+            for (let i = 0; i < pixels.length; i += 4) {
 
-        const imageData = ctx.getImageData(
-            0,
-            0,
-            canvas.width,
-            canvas.height
-        );
+                const gray =
+                    0.299 * pixels[i] +
+                    0.587 * pixels[i + 1] +
+                    0.114 * pixels[i + 2];
 
-        // ตั้งค่าให้อ่านเฉพาะ QR Code
-        const hints = new Map();
+                let value = gray;
 
-        hints.set(
-            ZXing.DecodeHintType.TRY_HARDER,
-            true
-        );
+                if (variant.mode === 'contrast') {
+                    value = (gray - 128) * 1.8 + 128;
+                }
 
-        hints.set(
-            ZXing.DecodeHintType.POSSIBLE_FORMATS,
-            [ZXing.BarcodeFormat.QR_CODE]
-        );
+                if (variant.mode === 'threshold120') {
+                    value = gray < 120 ? 0 : 255;
+                }
 
-        reader = new ZXing.MultiFormatReader();
-        reader.setHints(hints);
+                if (variant.mode === 'threshold150') {
+                    value = gray < 150 ? 0 : 255;
+                }
 
-        // แปลงภาพเป็นข้อมูลสำหรับ ZXing
-        const source = new ZXing.RGBLuminanceSource(
-            imageData.data,
-            canvas.width,
-            canvas.height
-        );
+                if (variant.mode === 'threshold180') {
+                    value = gray < 180 ? 0 : 255;
+                }
 
-        const bitmap = new ZXing.BinaryBitmap(
-            new ZXing.HybridBinarizer(source)
-        );
+                if (variant.mode === 'invert') {
+                    value = 255 - gray;
+                }
 
-        // อ่าน QR
-        const result = reader.decode(bitmap);
-        const qrText = result.getText();
+                value = Math.max(0, Math.min(255, value));
 
-        if (!qrText) {
-            throw new Error('ไม่พบข้อมูล QR');
+                pixels[i] = value;
+                pixels[i + 1] = value;
+                pixels[i + 2] = value;
+            }
+
+            const source = new ZXing.RGBLuminanceSource(
+                imageData.data,
+                imageData.width,
+                imageData.height
+            );
+
+            const bitmap = new ZXing.BinaryBitmap(
+                new ZXing.HybridBinarizer(source)
+            );
+
+            const reader = new ZXing.MultiFormatReader();
+
+            try {
+
+                reader.setHints(hints);
+
+                const result = reader.decode(bitmap);
+                const qrText = result.getText();
+
+                if (qrText) {
+
+                    console.log(
+                        'QR อ่านสำเร็จด้วยวิธี:',
+                        variant.name
+                    );
+
+                    await stopZXingScanner();
+
+                    processScannedData(qrText);
+
+                    return;
+                }
+
+            } catch (decodeError) {
+
+                console.log(
+                    'QR ยังอ่านไม่ได้:',
+                    variant.name
+                );
+
+            } finally {
+
+                reader.reset();
+            }
         }
-
-        // อ่านสำเร็จแล้วจึงหยุดกล้อง
-        await stopZXingScanner();
-
-        // ส่งข้อมูลทั้งหมดเข้าระบบเดิม
-        processScannedData(qrText);
-
-    } catch (error) {
-
-        console.log('QR snapshot scan failed:', error);
 
         Swal.fire({
             icon: 'error',
             title: 'อ่าน QR ไม่สำเร็จ',
-            text: 'กรุณาจัด QR ให้อยู่ในภาพชัดเจน แล้วลองถ่ายอีกครั้ง'
+            text: 'ภาพ QR อาจเสียหายมากเกินไป กรุณาลองปรับมุมกล้องหรือระยะห่าง'
         });
 
-    } finally {
+    } catch (error) {
 
-        if (reader) {
-            reader.reset();
-        }
+        console.error('QR snapshot error:', error);
+
+        Swal.fire(
+            'เกิดข้อผิดพลาด',
+            'ไม่สามารถประมวลผลภาพ QR ได้',
+            'error'
+        );
     }
 }
-        
 
+    
 // ==========================================
 // START ZXING CAMERA
 // ==========================================
