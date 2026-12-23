@@ -242,14 +242,22 @@
                 </button>
             </div>
 
-            <button
+            
+<input
+    type="file"
+    id="qr-photo-input"
+    accept="image/*"
+    capture="environment"
+    class="hidden"
+>
+
+<button
     type="button"
-    onclick="captureQRFromScanner()"
+    onclick="openQRPhotoCamera()"
     class="w-full mt-2 mb-4 bg-blue-600 text-white font-semibold rounded-xl p-4 text-lg shadow-lg active:bg-blue-700"
 >
-    📷 ถ่ายภาพ QR จากกล้องนี้
+    📷 ถ่ายภาพ QR เพื่ออ่าน Serial
 </button>
-
         </div>
 
         <!-- VIEW 3: INPUT COUNT -->
@@ -1302,7 +1310,218 @@ async function captureQRFromScanner() {
     }
 }
 
-    
+        
+// ==========================================
+// OPEN PHONE CAMERA FOR QR PHOTO
+// ==========================================
+function openQRPhotoCamera() {
+    const input = document.getElementById('qr-photo-input');
+
+    if (!input) {
+        Swal.fire('ผิดพลาด', 'ไม่พบช่องรับภาพ QR', 'error');
+        return;
+    }
+
+    input.click();
+}
+
+
+// ==========================================
+// READ QR FROM REAL PHOTO
+// ==========================================
+const qrPhotoInput = document.getElementById('qr-photo-input');
+
+if (qrPhotoInput) {
+
+    qrPhotoInput.addEventListener('change', async function(event) {
+
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        const imageURL = URL.createObjectURL(file);
+        const img = new Image();
+
+        try {
+
+            await new Promise((resolve, reject) => {
+                img.onload = resolve;
+                img.onerror = reject;
+                img.src = imageURL;
+            });
+
+            // จำกัดขนาดภาพเพื่อไม่ให้โทรศัพท์ประมวลผลหนักเกินไป
+            const maxSize = 2400;
+            const scale = Math.min(
+                1,
+                maxSize / Math.max(img.naturalWidth, img.naturalHeight)
+            );
+
+            const canvas = document.createElement('canvas');
+
+            canvas.width = Math.round(img.naturalWidth * scale);
+            canvas.height = Math.round(img.naturalHeight * scale);
+
+            const ctx = canvas.getContext('2d', {
+                willReadFrequently: true
+            });
+
+            ctx.drawImage(
+                img,
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+            const original = ctx.getImageData(
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+            const hints = new Map();
+
+            hints.set(
+                ZXing.DecodeHintType.TRY_HARDER,
+                true
+            );
+
+            hints.set(
+                ZXing.DecodeHintType.POSSIBLE_FORMATS,
+                [ZXing.BarcodeFormat.QR_CODE]
+            );
+
+            const variants = [
+                'original',
+                'contrast',
+                'threshold120',
+                'threshold150',
+                'threshold180',
+                'invert'
+            ];
+
+            let qrText = null;
+
+            for (const mode of variants) {
+
+                const data = new Uint8ClampedArray(original.data);
+
+                for (let i = 0; i < data.length; i += 4) {
+
+                    const gray =
+                        0.299 * data[i] +
+                        0.587 * data[i + 1] +
+                        0.114 * data[i + 2];
+
+                    let value = gray;
+
+                    if (mode === 'contrast') {
+                        value = (gray - 128) * 1.8 + 128;
+                    }
+
+                    if (mode === 'threshold120') {
+                        value = gray < 120 ? 0 : 255;
+                    }
+
+                    if (mode === 'threshold150') {
+                        value = gray < 150 ? 0 : 255;
+                    }
+
+                    if (mode === 'threshold180') {
+                        value = gray < 180 ? 0 : 255;
+                    }
+
+                    if (mode === 'invert') {
+                        value = 255 - gray;
+                    }
+
+                    value = Math.max(0, Math.min(255, value));
+
+                    data[i] = value;
+                    data[i + 1] = value;
+                    data[i + 2] = value;
+                }
+
+                const source = new ZXing.RGBLuminanceSource(
+                    data,
+                    canvas.width,
+                    canvas.height
+                );
+
+                const binarizers = [
+                    ZXing.HybridBinarizer,
+                    ZXing.GlobalHistogramBinarizer
+                ];
+
+                for (const Binarizer of binarizers) {
+
+                    const bitmap = new ZXing.BinaryBitmap(
+                        new Binarizer(source)
+                    );
+
+                    const reader = new ZXing.MultiFormatReader();
+
+                    try {
+
+                        reader.setHints(hints);
+
+                        const result = reader.decode(bitmap);
+
+                        if (result && result.getText()) {
+                            qrText = result.getText();
+                            break;
+                        }
+
+                    } catch (decodeError) {
+                        // ทดลองรูปแบบถัดไป
+                    } finally {
+                        reader.reset();
+                    }
+                }
+
+                if (qrText) break;
+            }
+
+            if (qrText) {
+
+                console.log('QR PHOTO READ SUCCESS:', qrText);
+
+                await stopZXingScanner();
+
+                processScannedData(qrText);
+
+            } else {
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'อ่าน QR ไม่สำเร็จ',
+                    text: 'กรุณาถ่ายภาพใหม่ โดยให้ QR อยู่ใกล้กล้องและเห็นครบทั้งสี่มุม'
+                });
+
+            }
+
+        } catch (error) {
+
+            console.error('QR photo error:', error);
+
+            Swal.fire(
+                'เกิดข้อผิดพลาด',
+                'ไม่สามารถประมวลผลภาพถ่ายได้',
+                'error'
+            );
+
+        } finally {
+
+            URL.revokeObjectURL(imageURL);
+            qrPhotoInput.value = '';
+
+        }
+
+    });
+}
+
 // ==========================================
 // START ZXING CAMERA
 // ==========================================
