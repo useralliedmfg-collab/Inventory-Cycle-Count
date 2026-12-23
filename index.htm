@@ -893,6 +893,7 @@ let currentCameraIndex = 0;
 let selectedDeviceId = null;
 let currentVideoTrack = null;
 let torchEnabled = false;
+let torchBusy = false;
 let scanLocked = false;
 
         // ป้องกันการอ่าน QR เดิมซ้ำ
@@ -1180,11 +1181,11 @@ async function startZXingCamera() {
         },
 
         width: {
-    ideal: 1920
+    ideal: 1280
 },
 
 height: {
-    ideal: 1080
+    ideal: 720
 },
 
 frameRate: {
@@ -1270,7 +1271,7 @@ if (!finalResult) {
 
     if (
         !window._enhancedScanTime ||
-        now - window._enhancedScanTime > 500
+        now - window._enhancedScanTime > 1200
     ) {
 
         window._enhancedScanTime = now;
@@ -1692,14 +1693,9 @@ function stopAutoQRDetection() {
     autoZoomRunning = false;
 
     if (autoZoomAnimation) {
-
-        cancelAnimationFrame(
-            autoZoomAnimation
-        );
-
+        clearTimeout(autoZoomAnimation);
         autoZoomAnimation = null;
     }
-
 }
 
 // ==========================================
@@ -1824,10 +1820,8 @@ async function detectQRPosition() {
             HTMLMediaElement.HAVE_CURRENT_DATA
     ) {
 
-        autoZoomAnimation =
-            requestAnimationFrame(
-                detectQRPosition
-            );
+       autoZoomAnimation =
+    setTimeout(detectQRPosition, 250);
 
         return;
     }
@@ -1879,10 +1873,8 @@ async function detectQRPosition() {
     }
 
     // ตรวจซ้ำประมาณทุก frame
-    autoZoomAnimation =
-        requestAnimationFrame(
-            detectQRPosition
-        );
+   autoZoomAnimation =
+    setTimeout(detectQRPosition, 250);
 }
 
 // ==========================================
@@ -2184,76 +2176,45 @@ function checkTorchSupport(track) {
 // ==========================================
 async function toggleTorch() {
 
-    if (!currentVideoTrack) {
-        return;
-    }
+    if (!currentVideoTrack || torchBusy) return;
 
+    const button = document.getElementById("btn-torch");
 
     try {
 
         const capabilities =
             currentVideoTrack.getCapabilities();
 
+        if (!capabilities.torch) return;
 
-        if (
-            !capabilities.torch
-        ) {
+        torchBusy = true;
+        button.disabled = true;
 
-            Swal.fire({
+        const nextState = !torchEnabled;
 
-                icon: "info",
+        await currentVideoTrack.applyConstraints({
+            advanced: [
+                { torch: nextState }
+            ]
+        });
 
-                title: "ไม่รองรับ Flash",
+        torchEnabled = nextState;
 
-                text:
-                    "อุปกรณ์หรือเบราว์เซอร์นี้" +
-                    "ไม่รองรับการเปิดไฟแฟลชผ่านกล้อง",
-
-                confirmButtonText:
-                    "ตกลง"
-
-            });
-
-            return;
-        }
-
-
-        torchEnabled =
-            !torchEnabled;
-
-
-        await currentVideoTrack
-            .applyConstraints({
-
-                advanced: [
-                    {
-                        torch:
-                            torchEnabled
-                    }
-                ]
-
-            });
-
-
-        updateTorchButton(
-            torchEnabled
-        );
+        updateTorchButton(torchEnabled);
 
     } catch (error) {
 
-        console.error(
-            "TORCH ERROR:",
-            error
-        );
+        console.error("TORCH ERROR:", error);
 
-        torchEnabled = false;
+    } finally {
 
-        updateTorchButton(
-            false
-        );
+        torchBusy = false;
+
+        if (button) {
+            button.disabled = false;
+        }
     }
 }
-
 
 // ==========================================
 // TORCH BUTTON UI
