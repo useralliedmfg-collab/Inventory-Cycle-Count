@@ -242,22 +242,12 @@
                 </button>
             </div>
 
-            
-<!-- ปุ่มถ่ายรูป QR -->
-<input
-    type="file"
-    id="qr-photo-input"
-    accept="image/*"
-    capture="environment"
-    class="hidden"
->
-
-<button
+            <button
     type="button"
-    onclick="openQRPhotoCamera()"
+    onclick="captureQRFromScanner()"
     class="w-full mt-2 mb-4 bg-blue-600 text-white font-semibold rounded-xl p-4 text-lg shadow-lg active:bg-blue-700"
 >
-    📷 ถ่ายรูป QR เพื่ออ่าน Serial
+    📷 ถ่ายภาพ QR จากกล้องนี้
 </button>
 
         </div>
@@ -1131,22 +1121,116 @@ function decodeEnhancedFrame(video) {
     return null;
 }
 
-        // ==========================================
-// OPEN CAMERA TO TAKE QR PHOTO
+       // ==========================================
+// CAPTURE QR FROM EXISTING SCANNER CAMERA
 // ==========================================
-function openQRPhotoCamera() {
-    const input = document.getElementById('qr-photo-input');
+async function captureQRFromScanner() {
 
-    if (!input) {
-        Swal.fire('แจ้งเตือน', 'ไม่พบช่องรับรูป QR', 'warning');
+    const video = document.getElementById('zxing-video');
+
+    // ตรวจสอบว่ากล้องพร้อมหรือยัง
+    if (
+        !video ||
+        video.readyState < 2 ||
+        !video.videoWidth ||
+        !video.videoHeight
+    ) {
+        Swal.fire(
+            'แจ้งเตือน',
+            'กล้องยังไม่พร้อม กรุณารอสักครู่',
+            'warning'
+        );
         return;
     }
 
-    input.value = '';
-    input.click();
-}
+    let reader = null;
 
-    
+    try {
+
+        // จับภาพจากกล้องที่กำลังใช้งานอยู่
+        const canvas = document.createElement('canvas');
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        const ctx = canvas.getContext('2d', {
+            willReadFrequently: true
+        });
+
+        ctx.drawImage(
+            video,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        const imageData = ctx.getImageData(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        // ตั้งค่าให้อ่านเฉพาะ QR Code
+        const hints = new Map();
+
+        hints.set(
+            ZXing.DecodeHintType.TRY_HARDER,
+            true
+        );
+
+        hints.set(
+            ZXing.DecodeHintType.POSSIBLE_FORMATS,
+            [ZXing.BarcodeFormat.QR_CODE]
+        );
+
+        reader = new ZXing.MultiFormatReader();
+        reader.setHints(hints);
+
+        // แปลงภาพเป็นข้อมูลสำหรับ ZXing
+        const source = new ZXing.RGBLuminanceSource(
+            imageData.data,
+            canvas.width,
+            canvas.height
+        );
+
+        const bitmap = new ZXing.BinaryBitmap(
+            new ZXing.HybridBinarizer(source)
+        );
+
+        // อ่าน QR
+        const result = reader.decode(bitmap);
+        const qrText = result.getText();
+
+        if (!qrText) {
+            throw new Error('ไม่พบข้อมูล QR');
+        }
+
+        // อ่านสำเร็จแล้วจึงหยุดกล้อง
+        await stopZXingScanner();
+
+        // ส่งข้อมูลทั้งหมดเข้าระบบเดิม
+        processScannedData(qrText);
+
+    } catch (error) {
+
+        console.log('QR snapshot scan failed:', error);
+
+        Swal.fire({
+            icon: 'error',
+            title: 'อ่าน QR ไม่สำเร็จ',
+            text: 'กรุณาจัด QR ให้อยู่ในภาพชัดเจน แล้วลองถ่ายอีกครั้ง'
+        });
+
+    } finally {
+
+        if (reader) {
+            reader.reset();
+        }
+    }
+}
+        
 // ==========================================
 // READ QR FROM PHOTO - ENHANCED
 // ==========================================
